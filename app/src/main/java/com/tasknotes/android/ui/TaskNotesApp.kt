@@ -49,7 +49,7 @@ fun TaskNotesApp(viewModel: MainViewModel) {
                 isSampleData = state.isSampleData,
                 isSyncing = state.isSyncing,
                 syncError = state.syncError,
-                onQuickAddClick = { /* TODO: hook up quick capture */ },
+                onQuickAddClick = viewModel::createQuickTask,
                 onResetClick = viewModel::onResetRequested
             )
             AppUiState.Loading -> LoadingScreen()

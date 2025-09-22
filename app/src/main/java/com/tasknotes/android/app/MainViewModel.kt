@@ -10,6 +10,8 @@ import com.tasknotes.android.core.model.TaskNotesSettings
 import com.tasknotes.android.data.SettingsRepository
 import com.tasknotes.android.data.task.TaskRepository
 import com.tasknotes.android.data.tasksync.TaskSyncManager
+import com.tasknotes.android.data.taskwrite.TaskCreationRequest
+import com.tasknotes.android.data.taskwrite.TaskWriteManager
 import com.tasknotes.android.data.vault.VaultAccessRepository
 import com.tasknotes.android.data.vault.VaultSelection
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,10 +38,12 @@ class MainViewModel(
     private val settingsRepository: SettingsRepository,
     private val taskRepository: TaskRepository,
     private val vaultAccessRepository: VaultAccessRepository,
-    private val taskSyncManager: TaskSyncManager
+    private val taskSyncManager: TaskSyncManager,
+    private val taskWriteManager: TaskWriteManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<AppUiState>(AppUiState.Loading)
+    private var currentVaultUri: Uri? = null
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
 
     init {
@@ -51,9 +55,18 @@ class MainViewModel(
         viewModelScope.launch {
             vaultAccessRepository.selection.collect { selection ->
                 when (selection) {
-                    VaultSelection.None -> _uiState.value = AppUiState.Onboarding()
-                    VaultSelection.Sample -> loadSampleDashboard()
-                    is VaultSelection.Persisted -> loadVaultDashboard(selection.uri)
+                    VaultSelection.None -> {
+                        currentVaultUri = null
+                        _uiState.value = AppUiState.Onboarding()
+                    }
+                    VaultSelection.Sample -> {
+                        currentVaultUri = null
+                        loadSampleDashboard()
+                    }
+                    is VaultSelection.Persisted -> {
+                        currentVaultUri = selection.uri
+                        loadVaultDashboard(selection.uri)
+                    }
                 }
             }
         }
@@ -131,6 +144,59 @@ class MainViewModel(
     fun onExploreSampleRequested() {
         viewModelScope.launch {
             vaultAccessRepository.useSample()
+        }
+    }
+
+    fun createQuickTask() {
+        val label = "Quick Task ${System.currentTimeMillis()}"
+        createTask(TaskCreationRequest(title = label))
+    }
+
+    fun createTask(request: TaskCreationRequest) {
+        val currentState = _uiState.value
+        if (currentState !is AppUiState.Dashboard) return
+        viewModelScope.launch {
+            if (currentState.isSampleData) {
+                val defaults = currentState.settings
+                val newTask = TaskInfo(
+                    path = "sample/${System.currentTimeMillis()}.md",
+                    title = request.title.ifBlank { "Untitled" },
+                    status = request.status ?: defaults.defaultTaskStatus,
+                    priority = request.priority ?: defaults.defaultTaskPriority,
+                    due = request.due,
+                    scheduled = request.scheduled,
+                    contexts = request.contexts,
+                    projects = request.projects,
+                    tags = request.tags,
+                    archived = false,
+                    reminders = request.reminders
+                )
+                val updated = currentState.tasks + newTask
+                taskRepository.replaceAll(updated)
+                _uiState.update { state ->
+                    if (state is AppUiState.Dashboard) state.copy(tasks = updated) else state
+                }
+                return@launch
+            }
+
+            val vaultUri = currentVaultUri ?: return@launch
+            _uiState.update { state ->
+                if (state is AppUiState.Dashboard) state.copy(isSyncing = true, syncError = null) else state
+            }
+            try {
+                taskWriteManager.createTask(currentState.settings, vaultUri, request)
+                _uiState.update { state ->
+                    if (state is AppUiState.Dashboard) state.copy(isSyncing = false, syncError = null) else state
+                }
+            } catch (error: Exception) {
+                Log.e(TAG, "Failed to create task", error)
+                _uiState.update { state ->
+                    if (state is AppUiState.Dashboard) state.copy(
+                        isSyncing = false,
+                        syncError = error.localizedMessage ?: "Unable to create task"
+                    ) else state
+                }
+            }
         }
     }
 

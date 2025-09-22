@@ -10,6 +10,8 @@ import com.tasknotes.android.data.vault.datastore.DataStoreVaultAccessRepository
 import com.tasknotes.android.data.settings.VaultSettingsRepository
 import com.tasknotes.android.data.tasksync.TaskSyncManager
 import com.tasknotes.android.data.tasksync.VaultTaskScanner
+import com.tasknotes.android.data.taskwrite.TaskMarkdownWriter
+import com.tasknotes.android.data.taskwrite.TaskWriteManager
 import com.tasknotes.android.data.local.db.TaskNotesDatabase
 import com.tasknotes.android.vaultPreferencesDataStore
 
@@ -23,7 +25,9 @@ class AppContainer(context: Context) {
     val settingsRepository: SettingsRepository = VaultSettingsRepository(context)
     val taskRepository: TaskRepository = RoomTaskRepository(database.taskDao())
     private val taskScanner = VaultTaskScanner(context)
+    private val markdownWriter = TaskMarkdownWriter(context)
     val taskSyncManager: TaskSyncManager = TaskSyncManager(taskRepository, taskScanner)
+    val taskWriteManager: TaskWriteManager = TaskWriteManager(markdownWriter, taskSyncManager)
     val vaultAccessRepository: VaultAccessRepository =
         DataStoreVaultAccessRepository(context.vaultPreferencesDataStore)
 }

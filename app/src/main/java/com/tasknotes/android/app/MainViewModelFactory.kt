@@ -6,17 +6,19 @@ import com.tasknotes.android.data.SettingsRepository
 import com.tasknotes.android.data.task.TaskRepository
 import com.tasknotes.android.data.vault.VaultAccessRepository
 import com.tasknotes.android.data.tasksync.TaskSyncManager
+import com.tasknotes.android.data.taskwrite.TaskWriteManager
 
 class MainViewModelFactory(
     private val settingsRepository: SettingsRepository,
     private val taskRepository: TaskRepository,
     private val vaultAccessRepository: VaultAccessRepository,
-    private val taskSyncManager: TaskSyncManager
+    private val taskSyncManager: TaskSyncManager,
+    private val taskWriteManager: TaskWriteManager
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(MainViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return MainViewModel(settingsRepository, taskRepository, vaultAccessRepository, taskSyncManager) as T
+            return MainViewModel(settingsRepository, taskRepository, vaultAccessRepository, taskSyncManager, taskWriteManager) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }

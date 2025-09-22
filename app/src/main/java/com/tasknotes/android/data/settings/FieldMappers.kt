@@ -44,6 +44,45 @@ class FieldMappers(private val settings: TaskNotesSettings) {
         )
     }
 
+    fun toFrontmatter(task: TaskInfo): Map<String, Any?> {
+        val map = linkedMapOf<String, Any?>()
+        map[mapping.title] = task.title
+        map[mapping.status] = task.status
+        map[mapping.priority] = task.priority
+        task.due?.let { map[mapping.due] = it }
+        task.scheduled?.let { map[mapping.scheduled] = it }
+        if (task.contexts.isNotEmpty()) map[mapping.contexts] = task.contexts
+        if (task.projects.isNotEmpty()) map[mapping.projects] = task.projects
+        if (task.reminders.isNotEmpty()) {
+            map[mapping.reminders] = task.reminders.map { reminder ->
+                mapOf(
+                    "id" to reminder.id,
+                    "type" to reminder.type.name.lowercase(),
+                    "relatedTo" to reminder.relatedTo?.name?.lowercase(),
+                    "offset" to reminder.offset,
+                    "absoluteTime" to reminder.absoluteTime,
+                    "description" to reminder.description
+                ).filterValues { it != null }
+            }
+        }
+        if (task.tags.isNotEmpty() || settings.taskIdentificationMethod == "tag") {
+            val tags = task.tags.toMutableList()
+            if (settings.taskIdentificationMethod == "tag" && settings.taskTag.isNotBlank() && !tags.contains(settings.taskTag)) {
+                tags.add(0, settings.taskTag)
+            }
+            if (task.archived && !tags.contains(mapping.archiveTag)) {
+                tags.add(mapping.archiveTag)
+            }
+            if (!task.archived) {
+                tags.remove(mapping.archiveTag)
+            }
+            if (tags.isNotEmpty()) {
+                map["tags"] = tags
+            }
+        }
+        return map
+    }
+
     private fun extractTitle(frontmatter: Map<String, Any?>, path: String): String {
         val raw = frontmatter[mapping.title]
         if (raw != null) {
