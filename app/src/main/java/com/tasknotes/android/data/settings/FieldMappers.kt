@@ -65,20 +65,18 @@ class FieldMappers(private val settings: TaskNotesSettings) {
                 ).filterValues { it != null }
             }
         }
-        if (task.tags.isNotEmpty() || settings.taskIdentificationMethod == "tag") {
-            val tags = task.tags.toMutableList()
-            if (settings.taskIdentificationMethod == "tag" && settings.taskTag.isNotBlank() && !tags.contains(settings.taskTag)) {
-                tags.add(0, settings.taskTag)
-            }
-            if (task.archived && !tags.contains(mapping.archiveTag)) {
-                tags.add(mapping.archiveTag)
-            }
-            if (!task.archived) {
-                tags.remove(mapping.archiveTag)
-            }
-            if (tags.isNotEmpty()) {
-                map["tags"] = tags
-            }
+        val tags = task.tags.toMutableList()
+        if (settings.taskTag.isNotBlank() && !tags.contains(settings.taskTag)) {
+            tags.add(0, settings.taskTag)
+        }
+        if (task.archived && !tags.contains(mapping.archiveTag)) {
+            tags.add(mapping.archiveTag)
+        }
+        if (!task.archived) {
+            tags.remove(mapping.archiveTag)
+        }
+        if (tags.isNotEmpty()) {
+            map["tags"] = tags.distinct()
         }
         return map
     }

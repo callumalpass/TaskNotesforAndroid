@@ -1,6 +1,9 @@
 package com.tasknotes.android.data.taskwrite
 
 import android.net.Uri
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.tasknotes.android.core.model.TaskInfo
 import com.tasknotes.android.core.model.TaskNotesSettings
 import com.tasknotes.android.data.settings.FieldMappers
@@ -21,9 +24,8 @@ class TaskWriteManager(
         request: TaskCreationRequest
     ): TaskInfo = withContext(dispatcher) {
         val mapper = FieldMappers(settings)
-        val baseFolderSegments = initialSegments(settings.tasksFolder)
-
         val taskTemplate = buildTaskFromRequest(settings, request)
+        val baseFolderSegments = resolveFolderSegments(settings, taskTemplate)
         var createdTask: TaskInfo? = null
 
         val fileNameSuggestion = generateFileName(request.title, settings)
@@ -65,7 +67,7 @@ class TaskWriteManager(
         val projects = request.projects.ifEmpty { defaults.defaultProjects }
         val tagsFromSettings = defaults.defaultTags
         val tags = (request.tags + tagsFromSettings).distinct().toMutableList()
-        if (settings.taskIdentificationMethod == "tag" && settings.taskTag.isNotBlank() && !tags.contains(settings.taskTag)) {
+        if (settings.taskTag.isNotBlank() && !tags.contains(settings.taskTag)) {
             tags.add(0, settings.taskTag)
         }
 
@@ -86,11 +88,52 @@ class TaskWriteManager(
 
     private fun generateFileName(title: String, settings: TaskNotesSettings): String {
         val fallback = System.currentTimeMillis().toString()
-        return if (settings.storeTitleInFilename) title.ifBlank { fallback } else fallback
+        val sanitized = sanitizeSegment(title)
+        return if (settings.storeTitleInFilename) sanitized.ifBlank { fallback } else fallback
     }
 
-    private fun initialSegments(path: String?): List<String> {
-        if (path.isNullOrBlank() || path == "/") return emptyList()
-        return path.split('/').filter { it.isNotBlank() }
+    private fun resolveFolderSegments(settings: TaskNotesSettings, task: TaskInfo): List<String> {
+        val paths = mutableListOf<String>()
+        settings.tasksFolder.takeIf { !it.isNullOrBlank() && it != "/" }?.let {
+            paths += applyTemplate(it, task)
+        }
+        settings.taskCreationDefaults.defaultFolder?.takeIf { !it.isNullOrBlank() }?.let {
+            paths += applyTemplate(it, task)
+        }
+        return paths.flatMap { it.split('/') }.filter { it.isNotBlank() }
+    }
+
+    private fun applyTemplate(template: String, task: TaskInfo): String {
+        var result = template
+        val now = Date()
+        val replacements = mapOf(
+            "title" to task.title,
+            "status" to task.status,
+            "priority" to task.priority,
+            "context" to task.contexts.firstOrNull().orEmpty(),
+            "contexts" to task.contexts.joinToString("/"),
+            "project" to task.projects.firstOrNull().orEmpty(),
+            "projects" to task.projects.joinToString("/"),
+            "year" to SimpleDateFormat("yyyy", Locale.US).format(now),
+            "y" to SimpleDateFormat("yy", Locale.US).format(now),
+            "month" to SimpleDateFormat("MM", Locale.US).format(now),
+            "day" to SimpleDateFormat("dd", Locale.US).format(now),
+            "date" to SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now)
+        )
+        replacements.forEach { (key, value) ->
+            result = result.replace("{{${key}}}", sanitizeSegment(value))
+        }
+        return result.replace(TEMPLATE_REGEX, "").trim('/')
+    }
+
+    private fun sanitizeSegment(value: String): String {
+        return value
+            .replace('/', '-')
+            .replace(Regex("[\\:*?\"<>|]"), "-")
+            .trim()
+    }
+
+    companion object {
+        private val TEMPLATE_REGEX = Regex("\\{\\{[^}]+}}")
     }
 }
