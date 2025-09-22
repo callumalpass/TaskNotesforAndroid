@@ -1,0 +1,95 @@
+package com.tasknotes.android.data.settings
+
+import android.util.Log
+
+import com.tasknotes.android.core.model.FieldMapping
+import com.tasknotes.android.core.model.ReminderAnchor
+import com.tasknotes.android.core.model.ReminderType
+import com.tasknotes.android.core.model.TaskInfo
+import com.tasknotes.android.core.model.TaskNotesSettings
+import com.tasknotes.android.core.model.TaskReminder
+
+class FieldMappers(private val settings: TaskNotesSettings) {
+    private val tag = "FieldMappers"
+    private val mapping: FieldMapping = settings.fieldMapping
+
+    fun mapFrontmatter(frontmatter: Map<String, Any?>, path: String): TaskInfo? {
+        val status = frontmatter[mapping.status]?.toString() ?: settings.defaultTaskStatus
+        if (status.isBlank()) {
+            Log.d(tag, "Skipping $path - missing status field")
+            return null
+        }
+        val title = extractTitle(frontmatter, path)
+        val priority = frontmatter[mapping.priority]?.toString() ?: settings.defaultTaskPriority
+        val due = frontmatter[mapping.due]?.toString()
+        val scheduled = frontmatter[mapping.scheduled]?.toString()
+        val contexts = extractStringList(frontmatter[mapping.contexts])
+        val projects = extractStringList(frontmatter[mapping.projects])
+        val tags = extractStringList(frontmatter["tags"])
+        val archived = tags.contains(mapping.archiveTag)
+        val reminders = extractReminders(frontmatter[mapping.reminders])
+
+        return TaskInfo(
+            path = path,
+            title = title,
+            status = status,
+            priority = priority,
+            due = due,
+            scheduled = scheduled,
+            contexts = contexts,
+            projects = projects,
+            tags = tags,
+            archived = archived,
+            reminders = reminders
+        )
+    }
+
+    private fun extractTitle(frontmatter: Map<String, Any?>, path: String): String {
+        val raw = frontmatter[mapping.title]
+        if (raw != null) {
+            return when (raw) {
+                is String -> raw
+                is Number, is Boolean -> raw.toString()
+                is Collection<*> -> raw.joinToString(", ") { it?.toString().orEmpty() }
+                else -> raw.toString()
+            }
+        }
+        val fallback = path.substringAfterLast("/")
+        return fallback.removeSuffix(".md")
+    }
+
+    private fun extractStringList(value: Any?): List<String> = when (value) {
+        null -> emptyList()
+        is String -> if (value.isBlank()) emptyList() else listOf(value)
+        is Collection<*> -> value.mapNotNull { it?.toString() }.filter { it.isNotBlank() }
+        else -> listOf(value.toString())
+    }
+
+    private fun extractReminders(value: Any?): List<TaskReminder> {
+        if (value !is Collection<*>) return emptyList()
+        return value.mapNotNull { entry ->
+            if (entry !is Map<*, *>) return@mapNotNull null
+            val id = entry["id"]?.toString() ?: return@mapNotNull null
+            val type = when (entry["type"]?.toString()?.lowercase()) {
+                "absolute" -> ReminderType.ABSOLUTE
+                else -> ReminderType.RELATIVE
+            }
+            val relatedTo = when (entry["relatedTo"]?.toString()?.lowercase()) {
+                "due" -> ReminderAnchor.DUE
+                "scheduled" -> ReminderAnchor.SCHEDULED
+                else -> null
+            }
+            val offset = entry["offset"]?.toString()
+            val absolute = entry["absoluteTime"]?.toString()
+            val description = entry["description"]?.toString()
+            TaskReminder(
+                id = id,
+                type = type,
+                relatedTo = relatedTo,
+                offset = offset,
+                absoluteTime = absolute,
+                description = description
+            )
+        }
+    }
+}
