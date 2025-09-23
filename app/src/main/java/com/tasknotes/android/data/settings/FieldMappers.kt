@@ -8,6 +8,7 @@ import com.tasknotes.android.core.model.ReminderType
 import com.tasknotes.android.core.model.TaskInfo
 import com.tasknotes.android.core.model.TaskNotesSettings
 import com.tasknotes.android.core.model.TaskReminder
+import kotlin.collections.linkedMapOf
 
 class FieldMappers(private val settings: TaskNotesSettings) {
     private val tag = "FieldMappers"

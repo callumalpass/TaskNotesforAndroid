@@ -147,17 +147,19 @@ class MainViewModel(
         }
     }
 
-    fun createQuickTask() {
-        val label = "Quick Task ${System.currentTimeMillis()}"
-        createTask(TaskCreationRequest(title = label))
-    }
-
     fun createTask(request: TaskCreationRequest) {
         val currentState = _uiState.value
         if (currentState !is AppUiState.Dashboard) return
         viewModelScope.launch {
             if (currentState.isSampleData) {
                 val defaults = currentState.settings
+                val contexts = if (request.contexts.isEmpty()) defaults.taskCreationDefaults.defaultContexts else request.contexts
+                val projects = if (request.projects.isEmpty()) defaults.taskCreationDefaults.defaultProjects else request.projects
+                val tagsFromDefaults = defaults.taskCreationDefaults.defaultTags
+                val tags = (request.tags + tagsFromDefaults).distinct().toMutableList()
+                if (defaults.taskTag.isNotBlank() && !tags.contains(defaults.taskTag)) {
+                    tags.add(0, defaults.taskTag)
+                }
                 val newTask = TaskInfo(
                     path = "sample/${System.currentTimeMillis()}.md",
                     title = request.title.ifBlank { "Untitled" },
@@ -165,9 +167,9 @@ class MainViewModel(
                     priority = request.priority ?: defaults.defaultTaskPriority,
                     due = request.due,
                     scheduled = request.scheduled,
-                    contexts = request.contexts,
-                    projects = request.projects,
-                    tags = request.tags,
+                    contexts = contexts,
+                    projects = projects,
+                    tags = tags,
                     archived = false,
                     reminders = request.reminders
                 )

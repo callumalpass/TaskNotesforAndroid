@@ -6,17 +6,27 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tasknotes.android.app.AppUiState
 import com.tasknotes.android.app.MainViewModel
+import com.tasknotes.android.data.taskwrite.TaskCreationRequest
 import com.tasknotes.android.feature.dashboard.DashboardScreen
 import com.tasknotes.android.feature.onboarding.OnboardingScreen
 import com.tasknotes.android.ui.theme.TaskNotesTheme
@@ -26,6 +36,9 @@ fun TaskNotesApp(viewModel: MainViewModel) {
     TaskNotesTheme {
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         val activity = LocalContext.current as? Activity
+        var showQuickAdd by remember { mutableStateOf(false) }
+        var quickAddTitle by remember { mutableStateOf("") }
+        var titleError by remember { mutableStateOf<String?>(null) }
 
         val vaultPickerLauncher = rememberLauncherForActivityResult(
             contract = ActivityResultContracts.OpenDocumentTree()
@@ -49,10 +62,36 @@ fun TaskNotesApp(viewModel: MainViewModel) {
                 isSampleData = state.isSampleData,
                 isSyncing = state.isSyncing,
                 syncError = state.syncError,
-                onQuickAddClick = viewModel::createQuickTask,
+                onQuickAddClick = { showQuickAdd = true },
                 onResetClick = viewModel::onResetRequested
             )
             AppUiState.Loading -> LoadingScreen()
+        }
+
+        if (showQuickAdd) {
+            QuickAddDialog(
+                title = quickAddTitle,
+                errorMessage = titleError,
+                onTitleChange = {
+                    quickAddTitle = it
+                    if (titleError != null && it.isNotBlank()) titleError = null
+                },
+                onDismiss = {
+                    showQuickAdd = false
+                    quickAddTitle = ""
+                    titleError = null
+                },
+                onConfirm = {
+                    if (quickAddTitle.isBlank()) {
+                        titleError = "Title cannot be empty"
+                        return@QuickAddDialog
+                    }
+                    viewModel.createTask(TaskCreationRequest(title = quickAddTitle.trim()))
+                    showQuickAdd = false
+                    quickAddTitle = ""
+                    titleError = null
+                }
+            )
         }
     }
 }
@@ -75,4 +114,46 @@ private fun LoadingScreen(modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.primary
         )
     }
+}
+
+@Composable
+private fun QuickAddDialog(
+    title: String,
+    errorMessage: String?,
+    onTitleChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = "Quick task") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = onTitleChange,
+                    label = { Text("Title") },
+                    isError = errorMessage != null
+                )
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(text = "Add")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = "Cancel")
+            }
+        }
+    )
 }
