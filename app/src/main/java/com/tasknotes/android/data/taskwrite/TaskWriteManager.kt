@@ -134,6 +134,6 @@ class TaskWriteManager(
     }
 
     companion object {
-        private val TEMPLATE_REGEX = Regex("\\{\\{[^}]+}}")
+        private val TEMPLATE_REGEX = Regex("""\{\{[^}]+}}""")
     }
 }
