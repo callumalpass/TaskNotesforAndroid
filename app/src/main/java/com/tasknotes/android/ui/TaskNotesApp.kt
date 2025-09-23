@@ -36,9 +36,12 @@ fun TaskNotesApp(viewModel: MainViewModel) {
     TaskNotesTheme {
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         val activity = LocalContext.current as? Activity
-        var showQuickAdd by remember { mutableStateOf(false) }
-        var quickAddTitle by remember { mutableStateOf("") }
-        var titleError by remember { mutableStateOf<String?>(null) }
+        val showQuickAddState = remember { mutableStateOf(false) }
+        val quickAddTitleState = remember { mutableStateOf("") }
+        val titleErrorState = remember { mutableStateOf<String?>(null) }
+        val showQuickAdd = showQuickAddState.value
+        val quickAddTitle = quickAddTitleState.value
+        val titleError = titleErrorState.value
 
         val vaultPickerLauncher = rememberLauncherForActivityResult(
             contract = ActivityResultContracts.OpenDocumentTree()
@@ -62,7 +65,7 @@ fun TaskNotesApp(viewModel: MainViewModel) {
                 isSampleData = state.isSampleData,
                 isSyncing = state.isSyncing,
                 syncError = state.syncError,
-                onQuickAddClick = { showQuickAdd = true },
+                onQuickAddClick = { showQuickAddState.value = true },
                 onResetClick = viewModel::onResetRequested
             )
             AppUiState.Loading -> LoadingScreen()
@@ -72,24 +75,26 @@ fun TaskNotesApp(viewModel: MainViewModel) {
             QuickAddDialog(
                 title = quickAddTitle,
                 errorMessage = titleError,
-                onTitleChange = {
-                    quickAddTitle = it
-                    if (titleError != null && it.isNotBlank()) titleError = null
+                onTitleChange = { newValue ->
+                    quickAddTitleState.value = newValue
+                    if (titleErrorState.value != null && newValue.isNotBlank()) {
+                        titleErrorState.value = null
+                    }
                 },
                 onDismiss = {
-                    showQuickAdd = false
-                    quickAddTitle = ""
-                    titleError = null
+                    showQuickAddState.value = false
+                    quickAddTitleState.value = ""
+                    titleErrorState.value = null
                 },
                 onConfirm = {
-                    if (quickAddTitle.isBlank()) {
-                        titleError = "Title cannot be empty"
+                    if (quickAddTitleState.value.isBlank()) {
+                        titleErrorState.value = "Title cannot be empty"
                         return@QuickAddDialog
                     }
-                    viewModel.createTask(TaskCreationRequest(title = quickAddTitle.trim()))
-                    showQuickAdd = false
-                    quickAddTitle = ""
-                    titleError = null
+                    viewModel.createTask(TaskCreationRequest(title = quickAddTitleState.value.trim()))
+                    showQuickAddState.value = false
+                    quickAddTitleState.value = ""
+                    titleErrorState.value = null
                 }
             )
         }
