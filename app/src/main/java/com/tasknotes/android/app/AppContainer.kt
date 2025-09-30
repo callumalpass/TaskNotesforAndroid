@@ -3,6 +3,7 @@ package com.tasknotes.android.app
 import android.content.Context
 import com.tasknotes.android.data.SettingsRepository
 import androidx.room.Room
+import com.tasknotes.android.data.notification.TaskReminderManager
 import com.tasknotes.android.data.task.TaskRepository
 import com.tasknotes.android.data.task.room.RoomTaskRepository
 import com.tasknotes.android.data.vault.VaultAccessRepository
@@ -28,6 +29,7 @@ class AppContainer(context: Context) {
     private val markdownWriter = TaskMarkdownWriter(context)
     val taskSyncManager: TaskSyncManager = TaskSyncManager(taskRepository, taskScanner)
     val taskWriteManager: TaskWriteManager = TaskWriteManager(markdownWriter, taskSyncManager)
+    val reminderManager: TaskReminderManager = TaskReminderManager(context)
     val vaultAccessRepository: VaultAccessRepository =
         DataStoreVaultAccessRepository(context.vaultPreferencesDataStore)
 }

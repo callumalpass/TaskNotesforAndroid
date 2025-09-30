@@ -56,14 +56,17 @@ class VaultTaskScanner(
     ) {
         folder.listFiles().forEach { child ->
             val name = child.name ?: return@forEach
+            val currentPath = pathSegments + name
             if (child.isDirectory) {
-                traverseFolder(child, pathSegments + name, mapper, collector)
+                Log.d(TAG, "Scanning directory: ${currentPath.joinToString("/")}")
+                traverseFolder(child, currentPath, mapper, collector)
             } else if (child.isFile && name.endsWith(".md", ignoreCase = true)) {
+                Log.d(TAG, "Scanning file: ${currentPath.joinToString("/")}")
                 context.contentResolver.openInputStream(child.uri)?.use { inputStream ->
                     val reader = inputStream.bufferedReader()
                     val frontmatter = extractFrontmatter(reader)
                     if (frontmatter != null) {
-                        val relativePath = (pathSegments + name).joinToString("/")
+                        val relativePath = currentPath.joinToString("/")
                         val task = mapper.mapFrontmatter(frontmatter, relativePath)
                         if (task != null) {
                             collector.add(task)

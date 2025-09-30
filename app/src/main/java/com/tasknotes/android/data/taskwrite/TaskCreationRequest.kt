@@ -12,5 +12,8 @@ data class TaskCreationRequest(
     val contexts: List<String> = emptyList(),
     val projects: List<String> = emptyList(),
     val tags: List<String> = emptyList(),
-    val reminders: List<TaskReminder> = emptyList()
+    val reminders: List<TaskReminder> = emptyList(),
+    val recurrence: String? = null,
+    val timeEstimate: Int? = null,
+    val targetFolder: String? = null
 )

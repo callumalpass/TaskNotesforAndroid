@@ -22,7 +22,8 @@ class MainActivity : ComponentActivity() {
                     taskRepository = appContainer.taskRepository,
                     vaultAccessRepository = appContainer.vaultAccessRepository,
                     taskSyncManager = appContainer.taskSyncManager,
-                    taskWriteManager = appContainer.taskWriteManager
+                    taskWriteManager = appContainer.taskWriteManager,
+                    reminderManager = appContainer.reminderManager
                 )
             }
             val mainViewModel: MainViewModel = viewModel(factory = factory)

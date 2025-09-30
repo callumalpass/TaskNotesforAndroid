@@ -10,6 +10,8 @@ import com.tasknotes.android.core.model.TaskNotesSettings
 import com.tasknotes.android.data.SettingsRepository
 import com.tasknotes.android.data.task.TaskRepository
 import com.tasknotes.android.data.tasksync.TaskSyncManager
+import com.tasknotes.android.data.notification.TaskReminderManager
+import com.tasknotes.android.data.task.TaskFilters
 import com.tasknotes.android.data.taskwrite.TaskCreationRequest
 import com.tasknotes.android.data.taskwrite.TaskWriteManager
 import com.tasknotes.android.data.vault.VaultAccessRepository
@@ -39,7 +41,8 @@ class MainViewModel(
     private val taskRepository: TaskRepository,
     private val vaultAccessRepository: VaultAccessRepository,
     private val taskSyncManager: TaskSyncManager,
-    private val taskWriteManager: TaskWriteManager
+    private val taskWriteManager: TaskWriteManager,
+    private val reminderManager: TaskReminderManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<AppUiState>(AppUiState.Loading)
@@ -76,7 +79,18 @@ class MainViewModel(
         viewModelScope.launch {
             taskRepository.observeTasks().collect { tasks ->
                 _uiState.update { state ->
-                    if (state is AppUiState.Dashboard) state.copy(tasks = tasks) else state
+                    if (state is AppUiState.Dashboard) {
+                        val todaysTasks = TaskFilters.filterTodaysTasks(tasks)
+
+                        // Schedule reminders for tasks if notifications are enabled
+                        if (state.settings.enableNotifications) {
+                            todaysTasks.forEach { task ->
+                                reminderManager.scheduleRemindersForTask(task, state.settings)
+                            }
+                        }
+
+                        state.copy(tasks = todaysTasks)
+                    } else state
                 }
             }
         }
@@ -152,16 +166,18 @@ class MainViewModel(
         if (currentState !is AppUiState.Dashboard) return
         viewModelScope.launch {
             if (currentState.isSampleData) {
+                // Handle sample data mode
                 val defaults = currentState.settings
-                val contexts = if (request.contexts.isEmpty()) defaults.taskCreationDefaults.defaultContexts else request.contexts
-                val projects = if (request.projects.isEmpty()) defaults.taskCreationDefaults.defaultProjects else request.projects
+                val contexts = request.contexts.ifEmpty { defaults.taskCreationDefaults.defaultContexts }
+                val projects = request.projects.ifEmpty { defaults.taskCreationDefaults.defaultProjects }
                 val tagsFromDefaults = defaults.taskCreationDefaults.defaultTags
                 val tags = (request.tags + tagsFromDefaults).distinct().toMutableList()
                 if (defaults.taskTag.isNotBlank() && !tags.contains(defaults.taskTag)) {
                     tags.add(0, defaults.taskTag)
                 }
+                val targetFolder = request.targetFolder ?: defaults.taskCreationDefaults.defaultFolder ?: "/"
                 val newTask = TaskInfo(
-                    path = "sample/${System.currentTimeMillis()}.md",
+                    path = "$targetFolder/${System.currentTimeMillis()}.md",
                     title = request.title.ifBlank { "Untitled" },
                     status = request.status ?: defaults.defaultTaskStatus,
                     priority = request.priority ?: defaults.defaultTaskPriority,
@@ -181,6 +197,7 @@ class MainViewModel(
                 return@launch
             }
 
+            // Handle real vault mode
             val vaultUri = currentVaultUri ?: return@launch
             _uiState.update { state ->
                 if (state is AppUiState.Dashboard) state.copy(isSyncing = true, syncError = null) else state
@@ -208,10 +225,103 @@ class MainViewModel(
         }
     }
 
+    fun onVaultUriSelectionFailed() {
+        _uiState.value = AppUiState.Onboarding(
+            errorMessage = "Failed to get permissions to access the selected folder. Please try again."
+        )
+    }
+
+    fun refreshTasks() {
+        val vaultUri = currentVaultUri ?: return
+        viewModelScope.launch {
+            loadVaultDashboard(vaultUri)
+        }
+    }
+
     fun onResetRequested() {
         viewModelScope.launch {
             taskRepository.clear()
             vaultAccessRepository.clearSelection()
+        }
+    }
+
+    fun updateTaskStatus(task: TaskInfo, newStatus: String) {
+        val currentState = _uiState.value
+        if (currentState !is AppUiState.Dashboard) return
+
+        viewModelScope.launch {
+            if (currentState.isSampleData) {
+                // Handle sample data mode
+                val updatedTask = task.copy(status = newStatus)
+                val updated = currentState.tasks.map {
+                    if (it.path == task.path) updatedTask else it
+                }
+                taskRepository.replaceAll(updated)
+                _uiState.update { state ->
+                    if (state is AppUiState.Dashboard) state.copy(tasks = updated) else state
+                }
+                return@launch
+            }
+
+            // Handle real vault mode
+            val vaultUri = currentVaultUri ?: return@launch
+            _uiState.update { state ->
+                if (state is AppUiState.Dashboard) state.copy(isSyncing = true, syncError = null) else state
+            }
+            try {
+                val updatedTask = task.copy(status = newStatus)
+                taskWriteManager.updateTask(currentState.settings, vaultUri, updatedTask)
+                _uiState.update { state ->
+                    if (state is AppUiState.Dashboard) state.copy(isSyncing = false, syncError = null) else state
+                }
+            } catch (error: Exception) {
+                Log.e(TAG, "Failed to update task status", error)
+                _uiState.update { state ->
+                    if (state is AppUiState.Dashboard) state.copy(
+                        isSyncing = false,
+                        syncError = error.localizedMessage ?: "Unable to update task"
+                    ) else state
+                }
+            }
+        }
+    }
+
+    fun updateTask(updatedTask: TaskInfo) {
+        val currentState = _uiState.value
+        if (currentState !is AppUiState.Dashboard) return
+
+        viewModelScope.launch {
+            if (currentState.isSampleData) {
+                // Handle sample data mode
+                val updated = currentState.tasks.map {
+                    if (it.path == updatedTask.path) updatedTask else it
+                }
+                taskRepository.replaceAll(updated)
+                _uiState.update { state ->
+                    if (state is AppUiState.Dashboard) state.copy(tasks = updated) else state
+                }
+                return@launch
+            }
+
+            // Handle real vault mode
+            val vaultUri = currentVaultUri ?: return@launch
+            _uiState.update { state ->
+                if (state is AppUiState.Dashboard) state.copy(isSyncing = true, syncError = null) else state
+            }
+            try {
+                taskWriteManager.updateTask(currentState.settings, vaultUri, updatedTask)
+                _uiState.update { state ->
+                    if (state is AppUiState.Dashboard) state.copy(isSyncing = false, syncError = null) else state
+                }
+            } catch (error: Exception) {
+                Log.e(TAG, "Failed to update task", error)
+                _uiState.update { state ->
+                    if (state is AppUiState.Dashboard) state.copy(
+                        isSyncing = false,
+                        syncError = error.localizedMessage ?: "Unable to update task"
+                    ) else state
+                }
+            }
         }
     }
 }

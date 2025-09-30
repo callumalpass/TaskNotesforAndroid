@@ -29,6 +29,8 @@ class FieldMappers(private val settings: TaskNotesSettings) {
         val tags = extractStringList(frontmatter["tags"])
         val archived = tags.contains(mapping.archiveTag)
         val reminders = extractReminders(frontmatter[mapping.reminders])
+        val recurrence = frontmatter[mapping.recurrence]?.toString()
+        val timeEstimate = frontmatter[mapping.timeEstimate]?.toString()?.toIntOrNull()
 
         return TaskInfo(
             path = path,
@@ -41,7 +43,9 @@ class FieldMappers(private val settings: TaskNotesSettings) {
             projects = projects,
             tags = tags,
             archived = archived,
-            reminders = reminders
+            reminders = reminders,
+            recurrence = recurrence,
+            timeEstimate = timeEstimate
         )
     }
 
@@ -66,6 +70,8 @@ class FieldMappers(private val settings: TaskNotesSettings) {
                 ).filterValues { it != null }
             }
         }
+        task.recurrence?.let { map[mapping.recurrence] = it }
+        task.timeEstimate?.let { map[mapping.timeEstimate] = it }
         val tags = task.tags.toMutableList()
         if (settings.taskTag.isNotBlank() && !tags.contains(settings.taskTag)) {
             tags.add(0, settings.taskTag)

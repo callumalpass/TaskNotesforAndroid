@@ -95,7 +95,9 @@ data class TaskInfo(
     val contexts: List<String> = emptyList(),
     val projects: List<String> = emptyList(),
     val tags: List<String> = emptyList(),
-    val archived: Boolean = false
+    val archived: Boolean = false,
+    val recurrence: String? = null,
+    val timeEstimate: Int? = null
 )
 
 data class TaskReminder(
