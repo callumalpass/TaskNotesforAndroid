@@ -29,6 +29,34 @@ The "Today's Tasks" view shows:
 - Overdue tasks (past their due or scheduled date)
 - Recurring tasks with an uncompleted occurrence for today
 
+## Building and Releases
+
+### Creating a Release
+
+To create a new release, push a version tag:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+This triggers a GitHub Actions workflow that builds and attaches the APK to the release.
+
+For debug builds (unsigned), use a `-debug` suffix:
+
+```bash
+git tag v1.0.0-debug
+git push origin v1.0.0-debug
+```
+
+### Signed Releases
+
+To create signed release builds, add these secrets to your GitHub repository:
+- `SIGNING_KEY` - Base64-encoded keystore file
+- `KEY_ALIAS` - Keystore alias
+- `KEY_STORE_PASSWORD` - Keystore password
+- `KEY_PASSWORD` - Key password
+
 ## Technical notes
 
 - Uses Android Storage Access Framework for vault access
