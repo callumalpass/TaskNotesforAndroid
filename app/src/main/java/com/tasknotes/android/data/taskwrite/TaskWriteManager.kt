@@ -110,7 +110,8 @@ class TaskWriteManager(
             archived = false,
             reminders = reminders,
             recurrence = request.recurrence ?: defaults.defaultRecurrence,
-            timeEstimate = request.timeEstimate ?: defaults.defaultTimeEstimateMinutes
+            timeEstimate = request.timeEstimate ?: defaults.defaultTimeEstimateMinutes,
+            completeInstances = emptyList()
         )
     }
 

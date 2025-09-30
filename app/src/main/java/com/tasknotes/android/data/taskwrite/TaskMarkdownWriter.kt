@@ -111,11 +111,10 @@ class TaskMarkdownWriter(
     }
 
     private fun sanitizeFileName(raw: String): String {
-        val normalized = Normalizer.normalize(raw, Normalizer.Form.NFD)
-            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
-        val cleaned = normalized.lowercase(Locale.US)
-            .replace(Regex("[^a-z0-9-_]+"), "-")
-            .trim('-')
+        // Only replace truly illegal filename characters, preserve spaces and case
+        val cleaned = raw
+            .replace(ILLEGAL_FILENAME_CHARS, "-")
+            .trim()
         return cleaned.ifBlank { timeStamp() }
     }
 

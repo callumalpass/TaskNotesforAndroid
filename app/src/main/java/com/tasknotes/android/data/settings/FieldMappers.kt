@@ -31,6 +31,7 @@ class FieldMappers(private val settings: TaskNotesSettings) {
         val reminders = extractReminders(frontmatter[mapping.reminders])
         val recurrence = frontmatter[mapping.recurrence]?.toString()
         val timeEstimate = frontmatter[mapping.timeEstimate]?.toString()?.toIntOrNull()
+        val completeInstances = extractStringList(frontmatter[mapping.completeInstances])
 
         return TaskInfo(
             path = path,
@@ -45,7 +46,8 @@ class FieldMappers(private val settings: TaskNotesSettings) {
             archived = archived,
             reminders = reminders,
             recurrence = recurrence,
-            timeEstimate = timeEstimate
+            timeEstimate = timeEstimate,
+            completeInstances = completeInstances
         )
     }
 
@@ -70,8 +72,28 @@ class FieldMappers(private val settings: TaskNotesSettings) {
                 ).filterValues { it != null }
             }
         }
-        task.recurrence?.let { map[mapping.recurrence] = it }
+        task.recurrence?.let { recurrence ->
+            // Ensure DTSTART is present in recurrence rule
+            val recurrenceWithDtstart = if (!recurrence.contains("DTSTART:")) {
+                val dateForDtstart = task.scheduled ?: java.time.LocalDate.now().toString()
+                try {
+                    val date = java.time.LocalDate.parse(dateForDtstart)
+                    val year = date.year
+                    val month = String.format("%02d", date.monthValue)
+                    val day = String.format("%02d", date.dayOfMonth)
+                    "DTSTART:$year$month$day;$recurrence"
+                } catch (e: Exception) {
+                    recurrence // If parsing fails, use recurrence as-is
+                }
+            } else {
+                recurrence // Already has DTSTART
+            }
+            map[mapping.recurrence] = recurrenceWithDtstart
+        }
         task.timeEstimate?.let { map[mapping.timeEstimate] = it }
+        if (task.completeInstances.isNotEmpty()) {
+            map[mapping.completeInstances] = task.completeInstances
+        }
         val tags = task.tags.toMutableList()
         if (settings.taskTag.isNotBlank() && !tags.contains(settings.taskTag)) {
             tags.add(0, settings.taskTag)

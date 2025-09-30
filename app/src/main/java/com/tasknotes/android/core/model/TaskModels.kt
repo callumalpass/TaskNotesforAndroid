@@ -97,7 +97,8 @@ data class TaskInfo(
     val tags: List<String> = emptyList(),
     val archived: Boolean = false,
     val recurrence: String? = null,
-    val timeEstimate: Int? = null
+    val timeEstimate: Int? = null,
+    val completeInstances: List<String> = emptyList()
 )
 
 data class TaskReminder(

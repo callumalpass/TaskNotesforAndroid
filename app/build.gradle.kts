@@ -67,6 +67,7 @@ dependencies {
     implementation(libs.androidx.documentfile)
     implementation(libs.snakeyaml)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation("org.dmfs:lib-recur:0.11.6")
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

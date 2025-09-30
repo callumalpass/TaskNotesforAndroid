@@ -67,8 +67,10 @@ class VaultTaskScanner(
                     val frontmatter = extractFrontmatter(reader)
                     if (frontmatter != null) {
                         val relativePath = currentPath.joinToString("/")
+                        Log.d(TAG, "Frontmatter for $relativePath: $frontmatter")
                         val task = mapper.mapFrontmatter(frontmatter, relativePath)
                         if (task != null) {
+                            Log.d(TAG, "Parsed task: ${task.title}, recurrence: ${task.recurrence}, scheduled: ${task.scheduled}")
                             collector.add(task)
                         } else {
                             Log.d(TAG, "Skipping note at $relativePath - missing required fields")

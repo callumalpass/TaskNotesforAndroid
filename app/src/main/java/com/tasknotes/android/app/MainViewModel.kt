@@ -78,6 +78,11 @@ class MainViewModel(
     private fun observeTaskStream() {
         viewModelScope.launch {
             taskRepository.observeTasks().collect { tasks ->
+                Log.d(TAG, "observeTaskStream: Received ${tasks.size} tasks from repository")
+                tasks.forEach { task ->
+                    Log.d(TAG, "Task: ${task.title}, recurrence: ${task.recurrence}, scheduled: ${task.scheduled}")
+                }
+
                 _uiState.update { state ->
                     if (state is AppUiState.Dashboard) {
                         val todaysTasks = TaskFilters.filterTodaysTasks(tasks)
@@ -252,7 +257,7 @@ class MainViewModel(
         viewModelScope.launch {
             if (currentState.isSampleData) {
                 // Handle sample data mode
-                val updatedTask = task.copy(status = newStatus)
+                val updatedTask = handleStatusChange(task, newStatus, currentState.settings)
                 val updated = currentState.tasks.map {
                     if (it.path == task.path) updatedTask else it
                 }
@@ -269,7 +274,7 @@ class MainViewModel(
                 if (state is AppUiState.Dashboard) state.copy(isSyncing = true, syncError = null) else state
             }
             try {
-                val updatedTask = task.copy(status = newStatus)
+                val updatedTask = handleStatusChange(task, newStatus, currentState.settings)
                 taskWriteManager.updateTask(currentState.settings, vaultUri, updatedTask)
                 _uiState.update { state ->
                     if (state is AppUiState.Dashboard) state.copy(isSyncing = false, syncError = null) else state
@@ -283,6 +288,45 @@ class MainViewModel(
                     ) else state
                 }
             }
+        }
+    }
+
+    private fun handleStatusChange(task: TaskInfo, newStatus: String, settings: TaskNotesSettings): TaskInfo {
+        // Check if task is recurring and being marked complete
+        if (!task.recurrence.isNullOrBlank()) {
+            // Get the status configuration
+            val statusConfig = settings.customStatuses.find { it.value == newStatus }
+            val isCompletingTask = statusConfig?.isCompleted == true
+
+            if (isCompletingTask) {
+                // For recurring tasks: add today to completeInstances and update scheduled/due dates
+                val today = java.time.LocalDate.now().toString()
+                val updatedCompleteInstances = (task.completeInstances + today).distinct()
+
+                // Calculate next occurrence
+                val (nextScheduled, nextDue) = com.tasknotes.android.data.recurrence.RecurrenceUtils
+                    .updateToNextScheduledOccurrence(
+                        task.copy(completeInstances = updatedCompleteInstances),
+                        maintainDueOffset = true
+                    )
+
+                // Ensure DTSTART is present in recurrence rule
+                val updatedRecurrence = com.tasknotes.android.data.recurrence.RecurrenceUtils
+                    .addDTSTARTToRecurrenceRule(task) ?: task.recurrence
+
+                return task.copy(
+                    completeInstances = updatedCompleteInstances,
+                    scheduled = nextScheduled,
+                    due = nextDue,
+                    recurrence = updatedRecurrence
+                )
+            } else {
+                // Unmarking - just update status, keep recurrence data
+                return task.copy(status = newStatus)
+            }
+        } else {
+            // Non-recurring task: just update status
+            return task.copy(status = newStatus)
         }
     }
 

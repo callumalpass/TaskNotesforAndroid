@@ -16,6 +16,9 @@ data class TaskEntity(
     val projects: List<String>,
     val tags: List<String>,
     val archived: Boolean,
+    val recurrence: String?,
+    val timeEstimate: Int?,
+    val completeInstances: List<String>,
     val lastModifiedEpochMillis: Long
 )
 
@@ -29,7 +32,10 @@ fun TaskEntity.toTaskInfo(): TaskInfo = TaskInfo(
     contexts = contexts,
     projects = projects,
     tags = tags,
-    archived = archived
+    archived = archived,
+    recurrence = recurrence,
+    timeEstimate = timeEstimate,
+    completeInstances = completeInstances
 )
 
 fun TaskInfo.toEntity(lastModifiedEpochMillis: Long): TaskEntity = TaskEntity(
@@ -43,5 +49,8 @@ fun TaskInfo.toEntity(lastModifiedEpochMillis: Long): TaskEntity = TaskEntity(
     projects = projects,
     tags = tags,
     archived = archived,
+    recurrence = recurrence,
+    timeEstimate = timeEstimate,
+    completeInstances = completeInstances,
     lastModifiedEpochMillis = lastModifiedEpochMillis
 )

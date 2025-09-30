@@ -1,5 +1,6 @@
 package com.tasknotes.android.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -40,6 +41,18 @@ fun EnhancedTaskCreationModal(
     var showDueDatePicker by remember { mutableStateOf(false) }
     var showScheduledDatePicker by remember { mutableStateOf(false) }
 
+    // Status and Priority
+    var status by remember { mutableStateOf(settings.defaultTaskStatus) }
+    var priority by remember { mutableStateOf(settings.defaultTaskPriority) }
+    var showStatusPicker by remember { mutableStateOf(false) }
+    var showPriorityPicker by remember { mutableStateOf(false) }
+
+    // Time estimate
+    var timeEstimate by remember { mutableStateOf(settings.taskCreationDefaults.defaultTimeEstimateMinutes?.toString() ?: "") }
+
+    // Recurrence
+    var recurrence by remember { mutableStateOf(settings.taskCreationDefaults.defaultRecurrence ?: "") }
+
     // Collections
     var contexts by remember { mutableStateOf(settings.taskCreationDefaults.defaultContexts.joinToString(", ")) }
     var projects by remember { mutableStateOf(settings.taskCreationDefaults.defaultProjects.joinToString(", ")) }
@@ -72,7 +85,7 @@ fun EnhancedTaskCreationModal(
                     maxLines = 3
                 )
 
-                // Quick actions row
+                // Quick actions row 1
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -114,6 +127,27 @@ fun EnhancedTaskCreationModal(
                     }
                 }
 
+                // Quick actions row 2
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Status button
+                    TextButton(
+                        onClick = { showStatusPicker = true }
+                    ) {
+                        Text("Status: $status")
+                    }
+
+                    // Priority button
+                    TextButton(
+                        onClick = { showPriorityPicker = true }
+                    ) {
+                        Text("Priority: $priority")
+                    }
+                }
+
                 // Date chips (when set)
                 val activeDates = buildList {
                     dueDate?.let { add("Due: ${formatDateShort(it)}") }
@@ -137,6 +171,14 @@ fun EnhancedTaskCreationModal(
                 // Expanded details section
                 if (expanded) {
                     HorizontalDivider()
+
+                    OutlinedTextField(
+                        value = timeEstimate,
+                        onValueChange = { timeEstimate = it },
+                        label = { Text("Time estimate (minutes)") },
+                        placeholder = { Text("30") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
                     OutlinedTextField(
                         value = contexts,
@@ -166,6 +208,15 @@ fun EnhancedTaskCreationModal(
                     )
 
                     OutlinedTextField(
+                        value = recurrence,
+                        onValueChange = { recurrence = it },
+                        label = { Text("Recurrence (rrule)") },
+                        placeholder = { Text("FREQ=DAILY") },
+                        modifier = Modifier.fillMaxWidth(),
+                        supportingText = { Text("Optional: FREQ=DAILY, FREQ=WEEKLY, etc.", style = MaterialTheme.typography.bodySmall) }
+                    )
+
+                    OutlinedTextField(
                         value = body,
                         onValueChange = { body = it },
                         label = { Text("Details") },
@@ -190,8 +241,10 @@ fun EnhancedTaskCreationModal(
                         body = body.takeIf { it.isNotBlank() },
                         due = dueDate?.toString(),
                         scheduled = scheduledDate?.toString(),
-                        status = settings.defaultTaskStatus,
-                        priority = settings.defaultTaskPriority,
+                        status = status,
+                        priority = priority,
+                        timeEstimate = timeEstimate.toIntOrNull(),
+                        recurrence = recurrence.takeIf { it.isNotBlank() },
                         contexts = contexts.split(',').map { it.trim() }.filter { it.isNotBlank() },
                         projects = projects.split(',').map { it.trim() }.filter { it.isNotBlank() },
                         tags = tags.split(',').map { it.trim() }.filter { it.isNotBlank() },
@@ -225,6 +278,28 @@ fun EnhancedTaskCreationModal(
             currentDate = scheduledDate,
             onDateSelected = { scheduledDate = it },
             onDismiss = { showScheduledDatePicker = false }
+        )
+    }
+
+    // Status picker
+    if (showStatusPicker) {
+        SimplePickerDialog(
+            title = "Select Status",
+            options = settings.customStatuses.map { it.value to it.label },
+            currentValue = status,
+            onSelected = { status = it },
+            onDismiss = { showStatusPicker = false }
+        )
+    }
+
+    // Priority picker
+    if (showPriorityPicker) {
+        SimplePickerDialog(
+            title = "Select Priority",
+            options = settings.customPriorities.map { it.value to it.label },
+            currentValue = priority,
+            onSelected = { priority = it },
+            onDismiss = { showPriorityPicker = false }
         )
     }
 }
@@ -302,4 +377,52 @@ private fun parseDateDefault(dateStr: String?): LocalDate? {
             null
         }
     }
+}
+
+@Composable
+private fun SimplePickerDialog(
+    title: String,
+    options: List<Pair<String, String>>,
+    currentValue: String,
+    onSelected: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                options.forEach { (value, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                onSelected(value)
+                                onDismiss()
+                            }
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = value == currentValue,
+                            onClick = {
+                                onSelected(value)
+                                onDismiss()
+                            }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(label)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }
