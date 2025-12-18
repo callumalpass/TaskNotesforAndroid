@@ -4,6 +4,11 @@ on:
   push:
     tags:
       - 'v*-debug'
+  workflow_dispatch:
+    inputs:
+      example_input:
+        description: "Example"
+        required: false
 
 jobs:
   build:
