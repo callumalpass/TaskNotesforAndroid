@@ -1,5 +1,15 @@
 # TaskNotes for Android
 
+> [!WARNING]
+> **Superseded — development has moved to [tasknotes-app](https://github.com/callumalpass/tasknotes-app).**
+>
+> This experimental native Android client is no longer maintained and will not
+> receive new features, bug fixes, or releases. It remains available for
+> historical reference.
+>
+> `tasknotes-app` is the current TaskNotes application for Android, iOS, and the
+> web. Please use that repository for new development and issue reports.
+
 An Android companion app for the [TaskNotes Obsidian plugin](https://github.com/callumgare/tasknotes).
 
 ## What it does
@@ -29,7 +39,7 @@ The "Today's Tasks" view shows:
 - Overdue tasks (past their due or scheduled date)
 - Recurring tasks with an uncompleted occurrence for today
 
-## Building and Releases
+## Historical build and release process
 
 ### Creating a Release
 
